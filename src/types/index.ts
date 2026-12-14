@@ -1,50 +1,50 @@
 export interface Agent {
   id: string;
   name: string;
-  type: 'core' | 'operational' | 'management' | 'sales';
-  status: 'active' | 'inactive' | 'maintenance' | 'error';
-  health: number;
-  lastHeartbeat: Date;
+  description: string;
+  schedule: string;
+  status: 'active';
   capabilities: string[];
-  version: string;
+}
+
+export type ProjectStatus = 'em_andamento' | 'futuro' | 'finalizado';
+
+export interface ProjectChecklist {
+  label: string;
+  done: number;
+  total: number;
 }
 
 export interface Project {
   id: string;
   clientName: string;
-  type: 'cozinha' | 'armario' | 'estante' | 'escritorio' | 'banheiro';
-  status: 'proposta' | 'aprovado' | 'producao' | 'montagem' | 'entregue';
-  progress: number;
-  startDate: Date;
-  deliveryDate: Date;
-  value: number;
-  assignedMontador: string;
-  priority: 'baixa' | 'media' | 'alta' | 'urgente';
+  type: string;
+  status: ProjectStatus;
+  detail: string;
+  deadline?: string;
+  progress?: number;
+  checklists?: ProjectChecklist[];
 }
 
-export interface Client {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  address: string;
-  score: number;
-  status: 'lead' | 'cliente' | 'inativo';
-  projects: string[];
-  lastContact: Date;
-}
-
-export interface ScheduleEvent {
-  id: string;
+export interface ScheduleItem {
+  time?: string;
   title: string;
-  type: 'producao' | 'montagem' | 'entrega' | 'reuniao';
-  start: Date;
-  end: Date;
-  projectId: string;
-  montador: string;
-  status: 'agendado' | 'em_andamento' | 'concluido' | 'cancelado';
+  detail?: string;
+  kind: 'trabalho' | 'conversa' | 'remedio' | 'prazo' | 'clima';
 }
 
+export interface ScheduleDay {
+  dayLabel: string;
+  dateLabel: string;
+  items: ScheduleItem[];
+}
+
+export interface MonthWork {
+  month: string;
+  dias: number;
+}
+
+// Mantido para compatibilidade com o componente HealthGauge.
 export interface SystemHealth {
   overall: number;
   agents: number;

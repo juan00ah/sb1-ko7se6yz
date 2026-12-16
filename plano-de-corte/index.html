@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Otimizador de Plano de Corte</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #000; color: #f2f2f2; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; padding: 16px; max-width: 860px; margin: 0 auto; }
+  header { text-align: center; padding: 18px 0 8px; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; }
+  .logo .mark { width: 38px; height: 38px; border: 3px solid #ff7a1a; border-radius: 9px; position: relative; }
+  .logo .mark::after { content: ""; position: absolute; left: 6px; right: 6px; top: 50%; height: 3px; background: #ff7a1a; transform: rotate(-24deg); }
+  h1 { font-size: 26px; color: #ff7a1a; letter-spacing: .5px; }
+  .sub { color: #aaa; font-size: 14px; margin-top: 6px; line-height: 1.45; }
+  section { background: #111; border: 1px solid #2a2a2a; border-radius: 14px; padding: 16px; margin-top: 16px; }
+  h2 { font-size: 17px; color: #ff7a1a; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+  label { display: block; font-size: 13px; color: #bbb; margin-bottom: 5px; }
+  input[type="number"], textarea { width: 100%; background: #1b1b1b; border: 1px solid #3a3a3a; border-radius: 9px; color: #fff; padding: 11px; font-size: 16px; }
+  input:focus, textarea:focus { outline: 2px solid #ff7a1a; border-color: transparent; }
+  textarea { min-height: 84px; resize: vertical; font-family: ui-monospace, monospace; font-size: 15px; }
+  .row { display: flex; gap: 8px; align-items: end; margin-bottom: 8px; }
+  .row .grow { flex: 1; }
+  .row .qty { width: 96px; }
+  button { background: #ff7a1a; color: #000; border: 0; border-radius: 10px; padding: 12px 16px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  button:active { transform: scale(.98); }
+  button.ghost { background: #1b1b1b; color: #ff7a1a; border: 1px solid #ff7a1a; }
+  button.small { padding: 11px 13px; }
+  button.remove { background: #2a2a2a; color: #ff9a4d; padding: 11px 13px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .actions button { flex: 1; min-width: 150px; }
+  .hint { color: #888; font-size: 13px; margin-top: 8px; line-height: 1.45; }
+  #erro { display: none; background: #3a1400; border: 1px solid #ff7a1a; color: #ffd9bd; border-radius: 10px; padding: 12px; margin-top: 14px; font-size: 14px; line-height: 1.5; }
+  #resultado { display: none; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .stat { background: #1b1b1b; border: 1px solid #2e2e2e; border-radius: 12px; padding: 12px; text-align: center; }
+  .stat b { display: block; font-size: 22px; color: #ff7a1a; }
+  .stat span { font-size: 12px; color: #aaa; }
+  .barra { margin-bottom: 16px; }
+  .barra-titulo { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 14px; margin-bottom: 6px; }
+  .barra-titulo .sobra { color: #ffb37a; }
+  .trilho { display: flex; height: 40px; background: #262626; border: 1px solid #3a3a3a; border-radius: 8px; overflow: hidden; }
+  .seg { background: linear-gradient(180deg, #ff8f3d, #f06400); border-right: 2px solid #000; color: #000; font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; overflow: hidden; white-space: nowrap; min-width: 0; }
+  .seg.sobra-seg { background: repeating-linear-gradient(45deg, #2e2e2e, #2e2e2e 8px, #3d3d3d 8px, #3d3d3d 16px); color: #ffb37a; border-right: 0; }
+  .seg.guardar { background: repeating-linear-gradient(45deg, #14351c, #14351c 8px, #1d4d29 8px, #1d4d29 16px); color: #8fe3a8; }
+  .check-grupo { margin-bottom: 14px; }
+  .check-grupo h3 { font-size: 15px; margin-bottom: 8px; }
+  .check-item { display: flex; align-items: center; gap: 12px; background: #1b1b1b; border: 1px solid #2e2e2e; border-radius: 10px; padding: 12px; margin-bottom: 7px; font-size: 16px; cursor: pointer; }
+  .check-item input { width: 22px; height: 22px; accent-color: #ff7a1a; flex: none; }
+  .check-item.feito { opacity: .55; }
+  .check-item.feito .medida { text-decoration: line-through; }
+  .check-item .cadeado { margin-left: auto; font-size: 13px; color: #888; }
+  #progresso { font-weight: 700; color: #ff7a1a; margin-bottom: 12px; }
+  footer { text-align: center; color: #666; font-size: 13px; padding: 22px 0 10px; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <div class="logo"><div class="mark"></div><h1>Plano de Corte</h1></div>
+  <p class="sub">Otimizador de cortes em barras: usa cada barra ao máximo, enche as primeiras e deixa a sobra grande guardada numa barra só.</p>
+</header>
+
+<section>
+  <h2>1 · A barra</h2>
+  <div class="grid">
+    <div><label for="barra">Comprimento da barra (mm)</label><input type="number" id="barra" value="3000" min="1" inputmode="numeric"></div>
+    <div><label for="desconto">Desconto da ponta danificada (mm)</label><input type="number" id="desconto" value="40" min="0" inputmode="numeric"></div>
+    <div><label for="serra">Espessura do corte da serra (mm)</label><input type="number" id="serra" value="0" min="0" inputmode="numeric"></div>
+  </div>
+  <p class="hint" id="util"></p>
+</section>
+
+<section>
+  <h2>2 · As peças</h2>
+  <div id="pecas"></div>
+  <div class="actions">
+    <button type="button" class="ghost small" id="addLinha">+ Adicionar peça</button>
+    <button type="button" class="ghost small" id="exemplo">Carregar exemplo</button>
+  </div>
+  <div style="margin-top:16px">
+    <label for="colar">Ou cole a lista aqui (ex.: 995x6, ou uma medida por linha)</label>
+    <textarea id="colar" placeholder="2026&#10;995x6&#10;413x2&#10;412x2&#10;411x4&#10;407x2"></textarea>
+    <div class="actions"><button type="button" class="ghost small" id="usarColado">Usar lista colada</button></div>
+  </div>
+  <div id="erro"></div>
+  <div class="actions"><button type="button" id="calcular">Calcular plano de corte</button></div>
+</section>
+
+<section id="resultado">
+  <h2>3 · O plano</h2>
+  <div class="stats" id="stats"></div>
+  <div id="barras"></div>
+  <div class="actions"><button type="button" class="ghost" id="copiar">Copiar resultado em texto</button></div>
+  <p class="hint" id="copiado"></p>
+</section>
+
+<section id="checklistSec" style="display:none">
+  <h2>4 · Checklist de corte</h2>
+  <p id="progresso"></p>
+  <div id="checklist"></div>
+  <p class="hint">Item marcado fica travado, sem opção de desmarcar, mas continua na lista para conferência.</p>
+</section>
+
+<footer>Feito para planejar cortes de perfis, canaletas e trilhos.<br>Todas as medidas em milímetros (mm).</footer>
+
+<script>
+"use strict";
+
+// ---------- Algoritmo de encaixe ----------
+function usadoBarra(pecas, serra) {
+  if (!pecas.length) return 0;
+  return pecas.reduce((a, b) => a + b, 0) + serra * (pecas.length - 1);
+}
+function cabe(barra, peca, util, serra) {
+  return usadoBarra(barra.concat([peca]), serra) <= util;
+}
+// Pontuação: menos barras é melhor; depois, sobra concentrada
+// (soma dos quadrados das sobras maior = primeiras barras cheias
+// e sobra grande guardada numa barra só).
+function pontuar(barras, util, serra) {
+  const sobras = barras.map(b => util - usadoBarra(b, serra));
+  const concentracao = sobras.reduce((a, s) => a + s * s, 0);
+  return barras.length * 1e15 - concentracao;
+}
+function encaixar(pecas, util, serra, estrategia) {
+  const barras = [];
+  for (const p of pecas) {
+    let alvo = -1;
+    if (estrategia === "first") {
+      alvo = barras.findIndex(b => cabe(b, p, util, serra));
+    } else if (estrategia === "best") {
+      let menorSobra = Infinity;
+      barras.forEach((b, i) => {
+        if (cabe(b, p, util, serra)) {
+          const sobra = util - usadoBarra(b.concat([p]), serra);
+          if (sobra < menorSobra) { menorSobra = sobra; alvo = i; }
+        }
+      });
+    } else { // worst: barra com mais espaço
+      let maiorSobra = -1;
+      barras.forEach((b, i) => {
+        if (cabe(b, p, util, serra)) {
+          const sobra = util - usadoBarra(b.concat([p]), serra);
+          if (sobra > maiorSobra) { maiorSobra = sobra; alvo = i; }
+        }
+      });
+    }
+    if (alvo === -1) barras.push([p]); else barras[alvo].push(p);
+  }
+  return barras;
+}
+// Melhorias locais: mover/trocar peças entre barras se a pontuação melhorar.
+function melhorar(barras, util, serra) {
+  let atual = barras.map(b => b.slice());
+  let melhor = pontuar(atual, util, serra);
+  let mudou = true, voltas = 0;
+  while (mudou && voltas < 60) {
+    mudou = false; voltas++;
+    for (let i = 0; i < atual.length && !mudou; i++) {
+      for (let j = 0; j < atual[i].length && !mudou; j++) {
+        for (let k = 0; k < atual.length && !mudou; k++) {
+          if (k === i) continue;
+          const tent = atual.map(b => b.slice());
+          const [p] = tent[i].splice(j, 1);
+          if (!cabe(tent[k], p, util, serra)) continue;
+          tent[k].push(p);
+          const limpa = tent.filter(b => b.length);
+          const s = pontuar(limpa, util, serra);
+          if (s < melhor - 1e-9) { atual = limpa; melhor = s; mudou = true; }
+        }
+      }
+    }
+    for (let i = 0; i < atual.length && !mudou; i++) {
+      for (let j = 0; j < atual[i].length && !mudou; j++) {
+        for (let k = i + 1; k < atual.length && !mudou; k++) {
+          for (let l = 0; l < atual[k].length && !mudou; l++) {
+            const tent = atual.map(b => b.slice());
+            const tmp = tent[i][j]; tent[i][j] = tent[k][l]; tent[k][l] = tmp;
+            if (usadoBarra(tent[i], serra) > util || usadoBarra(tent[k], serra) > util) continue;
+            const s = pontuar(tent, util, serra);
+            if (s < melhor - 1e-9) { atual = tent; melhor = s; mudou = true; }
+          }
+        }
+      }
+    }
+  }
+  return atual;
+}
+function otimizar(pecas, util, serra) {
+  const desc = pecas.slice().sort((a, b) => b - a);
+  const asc = pecas.slice().sort((a, b) => a - b);
+  const candidatos = [];
+  for (const ordem of [desc, asc]) {
+    for (const est of ["best", "first", "worst"]) {
+      candidatos.push(melhorar(encaixar(ordem, util, serra, est), util, serra));
+    }
+  }
+  // Tentativas embaralhadas com semente fixa (resultado sempre igual).
+  let semente = 123456789;
+  const rand = () => { semente = (semente * 1103515245 + 12345) % 2147483648; return semente / 2147483648; };
+  for (let t = 0; t < 300; t++) {
+    const ordem = desc.slice();
+    for (let i = ordem.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [ordem[i], ordem[j]] = [ordem[j], ordem[i]];
+    }
+    candidatos.push(encaixar(ordem, util, serra, "best"));
+  }
+  let melhorPlano = null, melhorScore = Infinity;
+  for (const c of candidatos) {
+    const s = pontuar(c, util, serra);
+    if (s < melhorScore) { melhorScore = s; melhorPlano = c; }
+  }
+  melhorPlano = melhorar(melhorPlano, util, serra);
+  // Barras mais cheias primeiro; sobra grande por último.
+  melhorPlano.forEach(b => b.sort((a, b) => b - a));
+  melhorPlano.sort((a, b) => usadoBarra(b, serra) - usadoBarra(a, serra));
+  return melhorPlano;
+}
+
+// ---------- Interface ----------
+const $ = id => document.getElementById(id);
+let ultimoPlano = null;
+
+function linhaPeca(medida, qtd) {
+  const div = document.createElement("div");
+  div.className = "row";
+  div.innerHTML =
+    '<div class="grow"><label>Medida (mm)</label><input type="number" class="medida" min="1" inputmode="numeric" value="' + (medida || "") + '"></div>' +
+    '<div class="qty"><label>Quantidade</label><input type="number" class="qtd" min="1" inputmode="numeric" value="' + (qtd || 1) + '"></div>' +
+    '<button type="button" class="remove" title="Remover">✕</button>';
+  div.querySelector(".remove").onclick = () => div.remove();
+  $("pecas").appendChild(div);
+}
+function atualizarUtil() {
+  const barra = Number($("barra").value), desc = Number($("desconto").value);
+  if (barra > 0 && desc >= 0 && desc < barra) {
+    $("util").textContent = "Comprimento útil de cada barra: " + (barra - desc) + " mm (" + barra + " − " + desc + " da ponta).";
+  } else {
+    $("util").textContent = "";
+  }
+}
+function mostrarErro(msg) {
+  const e = $("erro");
+  e.textContent = msg;
+  e.style.display = msg ? "block" : "none";
+}
+function lerPecas() {
+  const pecas = [];
+  document.querySelectorAll("#pecas .row").forEach(row => {
+    const m = row.querySelector(".medida").value.trim();
+    const q = row.querySelector(".qtd").value.trim();
+    if (m === "" && (q === "" || q === "1")) return;
+    const medida = Number(m), qtd = Number(q || 1);
+    if (!Number.isFinite(medida) || medida <= 0) throw new Error("Tem uma medida inválida na lista. Confira os números: toda medida precisa ser maior que zero.");
+    if (!Number.isInteger(qtd) || qtd <= 0) throw new Error("Tem uma quantidade inválida na lista. A quantidade precisa ser um número inteiro maior que zero.");
+    for (let i = 0; i < qtd; i++) pecas.push(medida);
+  });
+  return pecas;
+}
+function calcular() {
+  mostrarErro("");
+  $("copiado").textContent = "";
+  const barra = Number($("barra").value);
+  const desconto = Number($("desconto").value);
+  const serra = Number($("serra").value);
+  if (!Number.isFinite(barra) || barra <= 0) return mostrarErro("Informe o comprimento da barra em mm (maior que zero).");
+  if (!Number.isFinite(desconto) || desconto < 0 || desconto >= barra) return mostrarErro("O desconto da ponta precisa ser zero ou maior, e menor que o comprimento da barra.");
+  if (!Number.isFinite(serra) || serra < 0) return mostrarErro("A espessura do corte da serra precisa ser zero ou maior.");
+  const util = barra - desconto;
+  let pecas;
+  try { pecas = lerPecas(); } catch (e) { return mostrarErro(e.message); }
+  if (!pecas.length) return mostrarErro("A lista de peças está vazia. Adicione pelo menos uma peça ou carregue o exemplo.");
+  const grande = pecas.find(p => p > util);
+  if (grande) return mostrarErro("A peça de " + grande + " mm não cabe: o comprimento útil da barra é " + util + " mm. Confira a medida ou o desconto da ponta.");
+
+  const plano = otimizar(pecas, util, serra);
+  ultimoPlano = { plano, util, serra, barra, desconto };
+  mostrarPlano();
+}
+function mostrarPlano() {
+  const { plano, util, serra } = ultimoPlano;
+  const totalPecas = plano.reduce((a, b) => a + b.length, 0);
+  const totalMm = plano.reduce((a, b) => a + b.reduce((x, y) => x + y, 0), 0);
+  const aproveitamento = (totalMm / (plano.length * util) * 100).toFixed(1).replace(".", ",");
+  const sobras = plano.map(b => util - usadoBarra(b, serra));
+  const maiorSobra = Math.max.apply(null, sobras);
+  $("stats").innerHTML =
+    '<div class="stat"><b>' + plano.length + '</b><span>barras necessárias</span></div>' +
+    '<div class="stat"><b>' + util + ' mm</b><span>útil por barra</span></div>' +
+    '<div class="stat"><b>' + totalPecas + '</b><span>peças no total</span></div>' +
+    '<div class="stat"><b>' + aproveitamento + '%</b><span>aproveitamento</span></div>' +
+    '<div class="stat"><b>' + maiorSobra + ' mm</b><span>maior sobra (guardar)</span></div>';
+
+  $("barras").innerHTML = plano.map((b, i) => {
+    const sobra = sobras[i];
+    const segs = b.map(p =>
+      '<div class="seg" style="width:' + (p / util * 100) + '%" title="' + p + ' mm">' + p + '</div>').join("");
+    const segSobra = sobra > 0
+      ? '<div class="seg sobra-seg' + (sobra === maiorSobra && sobra >= 300 ? " guardar" : "") +
+        '" style="width:' + (sobra / util * 100) + '%" title="Sobra ' + sobra + ' mm">' +
+        (sobra === maiorSobra && sobra >= 300 ? "guardar " : "sobra ") + sobra + '</div>'
+      : "";
+    return '<div class="barra"><div class="barra-titulo"><span><b>Barra ' + (i + 1) + '</b> — ' +
+      b.join(" + ") + ' mm</span><span class="sobra">sobra ' + sobra + ' mm</span></div>' +
+      '<div class="trilho">' + segs + segSobra + '</div></div>';
+  }).join("");
+  $("resultado").style.display = "block";
+
+  // Checklist travável
+  $("checklist").innerHTML = plano.map((b, i) =>
+    '<div class="check-grupo"><h3>Barra ' + (i + 1) + ' <span style="color:#888;font-weight:400">(sobra ' + sobras[i] + ' mm)</span></h3>' +
+    b.map(p =>
+      '<label class="check-item"><input type="checkbox" class="tick"><span class="medida">' + p + ' mm</span><span class="cadeado"></span></label>'
+    ).join("") + "</div>"
+  ).join("");
+  $("checklistSec").style.display = "block";
+  document.querySelectorAll(".tick").forEach(t => {
+    t.addEventListener("change", () => {
+      if (t.checked) {
+        t.disabled = true;
+        const item = t.closest(".check-item");
+        item.classList.add("feito");
+        item.querySelector(".cadeado").textContent = "🔒 cortado";
+      }
+      atualizarProgresso();
+    });
+  });
+  atualizarProgresso();
+  $("resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+function atualizarProgresso() {
+  const ticks = document.querySelectorAll(".tick");
+  const feitos = document.querySelectorAll(".tick:checked").length;
+  $("progresso").textContent = feitos + " de " + ticks.length + " cortados" +
+    (ticks.length && feitos === ticks.length ? " — tudo cortado! 🎉" : "");
+}
+function textoPlano() {
+  const { plano, util, serra, barra, desconto } = ultimoPlano;
+  const totalMm = plano.reduce((a, b) => a + b.reduce((x, y) => x + y, 0), 0);
+  const linhas = [
+    "PLANO DE CORTE",
+    "Barra: " + barra + " mm − " + desconto + " mm de ponta = " + util + " mm úteis" +
+      (serra ? " · serra " + serra + " mm" : ""),
+    "Barras necessárias: " + plano.length +
+      " · aproveitamento " + (totalMm / (plano.length * util) * 100).toFixed(1).replace(".", ",") + "%",
+    ""
+  ];
+  plano.forEach((b, i) => {
+    const sobra = util - usadoBarra(b, serra);
+    linhas.push("Barra " + (i + 1) + ": " + b.join(" + ") + " mm · sobra " + sobra + " mm");
+  });
+  return linhas.join("\n");
+}
+
+$("addLinha").onclick = () => linhaPeca("", 1);
+$("exemplo").onclick = () => {
+  $("pecas").innerHTML = "";
+  [[2026, 1], [995, 6], [413, 2], [412, 2], [411, 4], [407, 2]].forEach(([m, q]) => linhaPeca(m, q));
+  mostrarErro("");
+};
+$("usarColado").onclick = () => {
+  const texto = $("colar").value.trim();
+  if (!texto) return mostrarErro("Cole a lista de medidas primeiro, por exemplo: 995x6 ou uma medida por linha.");
+  const itens = [];
+  for (const parte of texto.split(/[\n;,]+/)) {
+    const t = parte.trim();
+    if (!t) continue;
+    const m = t.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|\*)\s*(\d+)$/i) || t.match(/^(\d+(?:[.,]\d+)?)$/);
+    if (!m) return mostrarErro('Não entendi "' + t + '". Use o formato 995x6 ou uma medida por linha.');
+    itens.push([Number(m[1].replace(",", ".")), m[2] ? Number(m[2]) : 1]);
+  }
+  if (!itens.length) return mostrarErro("Não encontrei nenhuma medida na lista colada.");
+  $("pecas").innerHTML = "";
+  itens.forEach(([m, q]) => linhaPeca(m, q));
+  mostrarErro("");
+};
+$("calcular").onclick = calcular;
+$("copiar").onclick = async () => {
+  if (!ultimoPlano) return;
+  try {
+    await navigator.clipboard.writeText(textoPlano());
+    $("copiado").textContent = "Resultado copiado! É só colar onde quiser.";
+  } catch (e) {
+    $("copiado").textContent = "Não consegui copiar automaticamente neste navegador.";
+  }
+};
+["barra", "desconto", "serra"].forEach(id => $(id).addEventListener("input", atualizarUtil));
+
+linhaPeca("", 1);
+atualizarUtil();
+</script>
+</body>
+</html>
